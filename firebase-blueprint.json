@@ -132,6 +132,22 @@
           "type": "object",
           "description": "Instaladores o enlaces de descarga para Escritorio y Android."
         },
+        "version": {
+          "type": "string",
+          "description": "Versión semántica de la aplicación (ej: 1.0.0).",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "versionNotes": {
+          "type": "string",
+          "description": "Notas o registro de cambios de la versión actual.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "versionHistory": {
+          "type": "array",
+          "description": "Historial de versiones anteriores registradas (hasta 20 entradas)."
+        },
         "isStarter": {
           "type": "boolean",
           "description": "Indica si forma parte del catálogo inicial de ejemplo."

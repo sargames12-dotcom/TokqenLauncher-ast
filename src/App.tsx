@@ -32,6 +32,8 @@ import {
   ShieldCheck,
   Cloud,
   CloudUpload,
+  GitBranch,
+  History,
 } from 'lucide-react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import type { LauncherApp, RunningInstance, RuntimeType } from './types/app';
@@ -69,6 +71,8 @@ import { EditAppModal } from './components/EditAppModal';
 import { CommandPalette } from './components/CommandPalette';
 import { DownloadAppControl } from './components/DownloadAppControl';
 import { AdminExportModal } from './components/AdminExportModal';
+import { VersionHistoryModal } from './components/VersionHistoryModal';
+import { formatVersionTag } from './utils/versioning';
 
 type NavSection = 'all' | 'pinned' | 'recent' | 'running';
 type RuntimeFilter = 'all' | RuntimeType;
@@ -135,6 +139,7 @@ export default function App() {
   const [droppedFiles, setDroppedFiles] = useState<FileList | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [editingApp, setEditingApp] = useState<LauncherApp | null>(null);
+  const [versionModalApp, setVersionModalApp] = useState<LauncherApp | null>(null);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isAdminExportOpen, setIsAdminExportOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -1072,6 +1077,14 @@ export default function App() {
                                 </button>
                                 <button
                                   type="button"
+                                  onClick={() => setVersionModalApp(app)}
+                                  title="Historial de versiones y notas"
+                                  className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                                >
+                                  <History className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => setEditingApp(app)}
                                   title="Editar"
                                   className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
@@ -1090,9 +1103,20 @@ export default function App() {
                             )}
                           </div>
 
-                          <h2 className="mt-4 truncate text-base font-semibold text-slate-900 dark:text-white">
-                            {app.name}
-                          </h2>
+                          <div className="mt-4 flex items-center justify-between gap-2">
+                            <h2 className="truncate text-base font-semibold text-slate-900 dark:text-white">
+                              {app.name}
+                            </h2>
+                            <button
+                              type="button"
+                              onClick={() => setVersionModalApp(app)}
+                              title="Ver historial de versiones"
+                              className="shrink-0 inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800/80 hover:bg-blue-50 dark:hover:bg-blue-950/60 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/80 dark:border-slate-700/80 px-1.5 py-0.5 text-[10px] font-mono font-medium text-slate-600 dark:text-slate-300 transition-colors"
+                            >
+                              <GitBranch className="h-2.5 w-2.5" />
+                              <span>{formatVersionTag(app.version)}</span>
+                            </button>
+                          </div>
                           <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
                             {app.description}
                           </p>
@@ -1178,6 +1202,7 @@ export default function App() {
                     <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-500 dark:text-slate-400">
                       <tr>
                         <th className="px-4 py-3 font-medium">Aplicación</th>
+                        <th className="px-4 py-3 font-medium">Versión</th>
                         <th className="px-4 py-3 font-medium">Entorno</th>
                         <th className="px-4 py-3 font-medium">Categoría</th>
                         <th className="px-4 py-3 text-right font-medium">Tamaño</th>
@@ -1200,6 +1225,17 @@ export default function App() {
                                 {app.name}
                               </span>
                             </div>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <button
+                              type="button"
+                              onClick={() => setVersionModalApp(app)}
+                              title="Ver historial de versiones"
+                              className="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/60 hover:text-blue-600 dark:hover:text-blue-400 border border-slate-200/70 dark:border-slate-700/70 px-2 py-0.5 text-xs font-mono font-medium text-slate-700 dark:text-slate-300 transition-colors"
+                            >
+                              <GitBranch className="h-3 w-3" />
+                              <span>{formatVersionTag(app.version)}</span>
+                            </button>
                           </td>
                           <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                             {RUNTIME_LABEL[app.runtime]}
@@ -1347,6 +1383,9 @@ export default function App() {
                         >
                           <RuntimeIcon runtime={instApp.runtime} className="h-3.5 w-3.5" />
                           <span className="max-w-[160px] truncate">{instApp.name}</span>
+                          <span className="text-[10px] font-mono text-slate-400">
+                            {formatVersionTag(instApp.version)}
+                          </span>
                         </button>
                         <button
                           type="button"
@@ -1363,13 +1402,24 @@ export default function App() {
 
                 <div className="flex items-center gap-2 shrink-0">
                   {activeRunningApp && (
-                    <DownloadAppControl
-                      app={activeRunningApp}
-                      menuPlacement="bottom"
-                      onDownloaded={(art) =>
-                        showToast(`Descargando ${art.label || art.fileName || 'aplicación'}...`)
-                      }
-                    />
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setVersionModalApp(activeRunningApp)}
+                        title="Ver historial de versiones y notas"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                      >
+                        <GitBranch className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>{formatVersionTag(activeRunningApp.version)}</span>
+                      </button>
+                      <DownloadAppControl
+                        app={activeRunningApp}
+                        menuPlacement="bottom"
+                        onDownloaded={(art) =>
+                          showToast(`Descargando ${art.label || art.fileName || 'aplicación'}...`)
+                        }
+                      />
+                    </>
                   )}
                   <button
                     type="button"
@@ -1437,6 +1487,14 @@ export default function App() {
         app={editingApp}
         onClose={() => setEditingApp(null)}
         onSave={handleUpdateApp}
+      />
+
+      <VersionHistoryModal
+        key={versionModalApp?.id ?? 'none'}
+        app={versionModalApp}
+        isAdmin={isAdmin}
+        onClose={() => setVersionModalApp(null)}
+        onEditApp={(targetApp) => setEditingApp(targetApp)}
       />
 
       <CommandPalette

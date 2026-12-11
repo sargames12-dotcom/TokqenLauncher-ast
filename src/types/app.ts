@@ -27,6 +27,13 @@ export interface BundleFile {
   content: ArrayBuffer;
 }
 
+export interface AppVersionHistoryEntry {
+  version: string;
+  releasedAt: number;
+  notes?: string;
+  sizeBytes?: number;
+}
+
 export interface LauncherApp {
   id: string;
   name: string;
@@ -39,6 +46,9 @@ export interface LauncherApp {
   launchCount: number;
   sizeBytes: number;
   accentColor: string;
+  version?: string;
+  versionNotes?: string;
+  versionHistory?: AppVersionHistoryEntry[];
   url?: string;
   urlOpenMode?: UrlOpenMode;
   htmlContent?: string;

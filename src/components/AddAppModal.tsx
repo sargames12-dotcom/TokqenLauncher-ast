@@ -8,6 +8,7 @@ import { NativeDownloadsEditor } from './NativeDownloadsEditor';
 
 import { BLUEPRINT_LIMITS, isAllowedAssetUrl } from '../utils/cloudApps';
 import { getUploadBackendStatus } from '../utils/fileUploader';
+import { cleanVersionString } from '../utils/versioning';
 
 interface AddAppModalProps {
   isOpen: boolean;
@@ -83,6 +84,8 @@ export function AddAppModal({ isOpen, isAdmin, onClose, onAddApp, initialDropped
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [githubReleasesReady, setGithubReleasesReady] = useState<boolean | null>(null);
+  const [version, setVersion] = useState('1.0.0');
+  const [versionNotes, setVersionNotes] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
@@ -122,6 +125,8 @@ export function AddAppModal({ isOpen, isAdmin, onClose, onAddApp, initialDropped
     setSizeBytes(0);
     setFileStatus('');
     setWasmSummary('');
+    setVersion('1.0.0');
+    setVersionNotes('');
     setUploadProgress(null);
     setErrorMsg(null);
   };
@@ -335,6 +340,11 @@ export function AddAppModal({ isOpen, isAdmin, onClose, onAddApp, initialDropped
     }
 
     if (!finalApp) return;
+
+    finalApp.version = cleanVersionString(version);
+    if (versionNotes.trim()) {
+      finalApp.versionNotes = versionNotes.trim();
+    }
 
     if (cleanDesktop || cleanAndroid) {
       finalApp.downloads = {
@@ -631,6 +641,41 @@ export function AddAppModal({ isOpen, isAdmin, onClose, onAddApp, initialDropped
               placeholder="Qué hace esta aplicación o qué proyecto es..."
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Versión inicial
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-2.5 text-xs font-mono text-slate-400 select-none">
+                  v
+                </span>
+                <input
+                  type="text"
+                  value={version}
+                  maxLength={BLUEPRINT_LIMITS.MAX_VERSION_LENGTH}
+                  onChange={(e) => setVersion(e.target.value.replace(/^v/i, ''))}
+                  placeholder="1.0.0"
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-7 pr-3 py-2 text-sm font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Notas de versión (opcional)
+              </label>
+              <input
+                type="text"
+                value={versionNotes}
+                maxLength={BLUEPRINT_LIMITS.MAX_VERSION_NOTES_LENGTH}
+                onChange={(e) => setVersionNotes(e.target.value)}
+                placeholder="Ej: Lanzamiento inicial"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
           </div>
 
           <div className="flex items-center gap-3">

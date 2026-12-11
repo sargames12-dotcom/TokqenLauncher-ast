@@ -70,6 +70,16 @@ service cloud.firestore {
         && (!('android' in downloads) || isValidDownloadArtifact(downloads.android, 'android'));
     }
 
+    function isValidVersionHistoryEntry(v) {
+      return v is map
+        && v.keys().hasAll(['version', 'releasedAt'])
+        && v.keys().hasOnly(['version', 'releasedAt', 'notes', 'sizeBytes'])
+        && v.version is string && v.version.size() >= 1 && v.version.size() <= 32
+        && v.releasedAt is int && v.releasedAt >= 0
+        && (!('notes' in v) || (v.notes is string && v.notes.size() <= 500))
+        && (!('sizeBytes' in v) || (v.sizeBytes is int && v.sizeBytes >= 0 && v.sizeBytes <= 524288000));
+    }
+
     // 3. Entity Validation Blueprint
     function isValidLauncherApp(data) {
       return data.keys().hasAll([
@@ -109,7 +119,10 @@ service cloud.firestore {
           'bundleFiles',
           'bundleZipUrl',
           'downloads',
-          'isStarter'
+          'isStarter',
+          'version',
+          'versionNotes',
+          'versionHistory'
         ])
         && isValidId(data.id)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
@@ -138,14 +151,21 @@ service cloud.firestore {
         ))
         && (!('bundleZipUrl' in data) || isHttpUrl(data.bundleZipUrl))
         && (!('downloads' in data) || isValidDownloadsMap(data.downloads))
-        && (!('isStarter' in data) || data.isStarter is bool);
+        && (!('isStarter' in data) || data.isStarter is bool)
+        && (!('version' in data) || (data.version is string && data.version.size() >= 1 && data.version.size() <= 32))
+        && (!('versionNotes' in data) || (data.versionNotes is string && data.versionNotes.size() <= 500))
+        && (!('versionHistory' in data) || (
+          data.versionHistory is list
+          && data.versionHistory.size() <= 20
+          && (data.versionHistory.size() == 0 || isValidVersionHistoryEntry(data.versionHistory[0]))
+        ));
     }
 
     // 4. Collection Match Blocks
     match /apps/{appId} {
-      // Public non-PII catalog: everyone opening Tokqen Launcher can read published apps
+      // Public non-PII catalog: everyone opening Tokqen Launcher can read published apps (bounded query)
       allow get: if isValidId(appId);
-      allow list: if resource.data.id is string;
+      allow list: if request.query.limit != null && request.query.limit <= 100;
 
       // Only verified Admin can publish, edit, or delete shared catalog apps
       allow create: if isAdmin()
@@ -184,7 +204,10 @@ service cloud.firestore {
           'bundleFiles',
           'bundleZipUrl',
           'downloads',
-          'isStarter'
+          'isStarter',
+          'version',
+          'versionNotes',
+          'versionHistory'
         ]);
 
       allow delete: if isAdmin() && isValidId(appId);

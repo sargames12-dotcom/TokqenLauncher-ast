@@ -5,8 +5,8 @@ Ya incluye `render.yaml` y `.node-version` (`22.23.5`) listos para subir a Rende
 ## Pasos en Render
 1. Sube el código (puedes descargarlo desde el botón **Código fuente** de la esquina) a un repositorio de GitHub.
 2. En **Render -> New + -> Web Service**, conecta tu repo:
-   - **Build Command:** `npm install && npm run build`
-   - **Start Command:** `NODE_ENV=production npm start`
+   - **Build Command:** `npm install --legacy-peer-deps && npm run build`
+   - **Start Command:** `NODE_ENV=production node --experimental-strip-types server.ts`
    - **Environment Variable (opcional):** `ADMIN_EXPORT_PASSWORD` con tu contraseña de descarga de código.
 3. **Paso obligatorio para tu botón Acceso Admin (Google):**
    - Copia tu URL de Render (ej. `tokqen-launcher.onrender.com`).

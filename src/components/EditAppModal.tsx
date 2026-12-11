@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
-import type { AppDownloads, LauncherApp, UrlOpenMode, WasmMode } from '../types/app';
+import { X, GitBranch, History, ChevronDown, ChevronUp, Clock } from 'lucide-react';
+import type { AppDownloads, AppVersionHistoryEntry, LauncherApp, UrlOpenMode, WasmMode } from '../types/app';
 import { NativeDownloadsEditor } from './NativeDownloadsEditor';
 import { BLUEPRINT_LIMITS, isAllowedAssetUrl } from '../utils/cloudApps';
+import { bumpVersion, cleanVersionString, formatVersionTag } from '../utils/versioning';
+import { formatBytes } from '../utils/storage';
 
 interface EditAppModalProps {
   app: LauncherApp | null;
@@ -21,6 +23,9 @@ export function EditAppModal({ app, onClose, onSave }: EditAppModalProps) {
   const [description, setDescription] = useState(app?.description ?? '');
   const [category, setCategory] = useState(app?.category ?? 'General');
   const [accentColor, setAccentColor] = useState(app?.accentColor ?? ACCENT_COLORS[0]);
+  const [version, setVersion] = useState(cleanVersionString(app?.version));
+  const [versionNotes, setVersionNotes] = useState(app?.versionNotes ?? '');
+  const [showHistory, setShowHistory] = useState(false);
   const [url, setUrl] = useState(app?.url ?? '');
   const [urlOpenMode, setUrlOpenMode] = useState<UrlOpenMode>(app?.urlOpenMode ?? 'external');
   const [htmlContent, setHtmlContent] = useState(app?.htmlContent ?? '');
@@ -62,6 +67,23 @@ export function EditAppModal({ app, onClose, onSave }: EditAppModalProps) {
       return;
     }
 
+    const newVersion = cleanVersionString(version);
+    const oldVersion = cleanVersionString(app.version);
+    let history: AppVersionHistoryEntry[] = app.versionHistory ? [...app.versionHistory] : [];
+
+    if (newVersion !== oldVersion) {
+      const archived: AppVersionHistoryEntry = {
+        version: oldVersion,
+        releasedAt: app.createdAt || Date.now(),
+        notes: app.versionNotes,
+        sizeBytes: app.sizeBytes,
+      };
+      history = [archived, ...history.filter((h) => h.version !== oldVersion)].slice(
+        0,
+        BLUEPRINT_LIMITS.MAX_VERSION_HISTORY_ITEMS,
+      );
+    }
+
     setIsSaving(true);
     setUploadProgress(null);
     try {
@@ -71,6 +93,9 @@ export function EditAppModal({ app, onClose, onSave }: EditAppModalProps) {
         description: description.trim(),
         category,
         accentColor,
+        version: newVersion,
+        versionNotes: versionNotes.trim() || undefined,
+        versionHistory: history.length > 0 ? history : undefined,
         url: app.runtime === 'url' ? url.trim() : app.url,
         urlOpenMode: app.runtime === 'url' ? urlOpenMode : app.urlOpenMode,
         htmlContent: app.runtime === 'html' && !app.htmlUrl ? htmlContent : app.htmlContent,
@@ -158,6 +183,128 @@ export function EditAppModal({ app, onClose, onSave }: EditAppModalProps) {
               onChange={(e) => setDescription(e.target.value)}
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+          </div>
+
+          {/* Control de Versiones */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <GitBranch className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                  Control de versiones
+                </span>
+              </div>
+              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                Guardada: {formatVersionTag(app.version)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Número de versión
+                </label>
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <span className="absolute left-3 top-2 text-xs font-mono text-slate-400 select-none">
+                      v
+                    </span>
+                    <input
+                      type="text"
+                      value={version}
+                      maxLength={BLUEPRINT_LIMITS.MAX_VERSION_LENGTH}
+                      onChange={(e) => setVersion(e.target.value.replace(/^v/i, ''))}
+                      placeholder="1.0.0"
+                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 pl-7 pr-3 py-1.5 text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setVersion(bumpVersion(version, 'patch'))}
+                      title="Incrementar versión patch (correcciones menores)"
+                      className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                    >
+                      +Patch
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVersion(bumpVersion(version, 'minor'))}
+                      title="Incrementar versión minor (nuevas características)"
+                      className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                    >
+                      +Minor
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVersion(bumpVersion(version, 'major'))}
+                      title="Incrementar versión major (cambios importantes)"
+                      className="rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+                    >
+                      +Major
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Notas de esta versión (Changelog)
+                </label>
+                <input
+                  type="text"
+                  value={versionNotes}
+                  maxLength={BLUEPRINT_LIMITS.MAX_VERSION_NOTES_LENGTH}
+                  onChange={(e) => setVersionNotes(e.target.value)}
+                  placeholder="Ej: Corrección de controles y nuevos niveles..."
+                  className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+
+            {app.versionHistory && app.versionHistory.length > 0 && (
+              <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800/80">
+                <button
+                  type="button"
+                  onClick={() => setShowHistory((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                >
+                  <History className="h-3.5 w-3.5" />
+                  <span>Historial de versiones anteriores ({app.versionHistory.length})</span>
+                  {showHistory ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                </button>
+
+                {showHistory && (
+                  <div className="mt-2.5 max-h-40 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+                    {app.versionHistory.map((h, idx) => (
+                      <div key={idx} className="p-2.5 text-xs flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                              {formatVersionTag(h.version)}
+                            </span>
+                            <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {new Date(h.releasedAt).toLocaleDateString()}
+                            </span>
+                            {h.sizeBytes !== undefined && h.sizeBytes > 0 && (
+                              <span className="text-[11px] text-slate-400">
+                                · {formatBytes(h.sizeBytes)}
+                              </span>
+                            )}
+                          </div>
+                          {h.notes && (
+                            <p className="mt-1 text-slate-600 dark:text-slate-400 break-words text-[11px]">
+                              {h.notes}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {app.runtime === 'url' && (

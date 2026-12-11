@@ -2,13 +2,13 @@
 
 ## 1. Data Invariants
 1. **Public Catalog Integrity (`/apps/{appId}`)**:
-   - Any visitor (authenticated or anonymous guest) may read (`/apps` `get` and `list`) non-PII catalog documents so everyone opening the hosted URL sees published apps immediately.
+   - Any visitor (authenticated or anonymous guest) may read (`/apps` `get` and bounded `list` with `request.query.limit <= 100`) non-PII catalog documents so everyone opening the hosted URL sees published apps immediately.
    - Only a verified administrator (`request.auth.token.email_verified == true` AND either `request.auth.token.email == 'sargames12@gmail.com'` or an existing `/admins/{uid}` record) may `create`, `update`, or `delete` documents in `/apps/{appId}`.
    - Document ID `{appId}` MUST match `^[a-zA-Z0-9_-]{1,128}$` and equal `request.resource.data.id`.
    - `authorUid` MUST equal `request.auth.uid` on create and remain immutable on update.
    - `createdAt` MUST equal `request.time` on create and remain immutable on update; `updatedAt` MUST equal `request.time` on both create and update.
    - No PII (email, phone, address) is stored in `/apps/{appId}`.
-   - Every string, array, and nested artifact is strictly bounded (`name <= 100`, `description <= 500`, `htmlContent <= 400000`, `wasmBinaryBase64 <= 700000`, `bundleFiles.size() <= 40`) to prevent 1 MiB overflow or Denial-of-Wallet attacks.
+   - Every string, array, and nested artifact is strictly bounded (`name <= 100`, `description <= 500`, `htmlContent <= 400000`, `wasmBinaryBase64 <= 700000`, `bundleFiles.size() <= 40`, `version.size() <= 32`, `versionNotes.size() <= 500`, `versionHistory.size() <= 20`) to prevent 1 MiB overflow or Denial-of-Wallet attacks.
    - Strict key allowlisting via `keys().hasAll(...)` + `keys().hasOnly(...)` on create and `diff(existing()).affectedKeys().hasOnly(...)` on update eliminates shadow fields.
 2. **Admin Registry (`/admins/{adminId}`)**:
    - Only readable (`get`) by the matching verified user (`request.auth.uid == adminId`).

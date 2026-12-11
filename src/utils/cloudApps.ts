@@ -20,6 +20,7 @@ import { uploadLargeAppAsset } from './fileUploader';
 import type {
   AppDownloadArtifact,
   AppDownloads,
+  AppVersionHistoryEntry,
   BundleFile,
   LauncherApp,
   RuntimeType,
@@ -47,6 +48,9 @@ export const BLUEPRINT_LIMITS = {
   MAX_FIRESTORE_DOC_BYTES: 850000,
   INLINE_BINARY_THRESHOLD_BYTES: 350000,
   ACCENT_PATTERN: /^#[0-9a-fA-F]{6}$/,
+  MAX_VERSION_LENGTH: 32,
+  MAX_VERSION_NOTES_LENGTH: 500,
+  MAX_VERSION_HISTORY_ITEMS: 20,
 } as const;
 
 const APPS_COLLECTION = 'apps';
@@ -421,6 +425,30 @@ function buildValidatedBasePayload(app: LauncherApp): Record<string, unknown> {
     payload.downloads = downloadsOut;
   }
 
+  const cleanVersion = (app.version || '1.0.0').trim().slice(0, BLUEPRINT_LIMITS.MAX_VERSION_LENGTH) || '1.0.0';
+  payload.version = cleanVersion;
+
+  if (app.versionNotes && app.versionNotes.trim()) {
+    payload.versionNotes = app.versionNotes.trim().slice(0, BLUEPRINT_LIMITS.MAX_VERSION_NOTES_LENGTH);
+  }
+
+  if (Array.isArray(app.versionHistory) && app.versionHistory.length > 0) {
+    payload.versionHistory = app.versionHistory
+      .slice(0, BLUEPRINT_LIMITS.MAX_VERSION_HISTORY_ITEMS)
+      .map((entry) => ({
+        version: String(entry.version || '1.0.0').slice(0, BLUEPRINT_LIMITS.MAX_VERSION_LENGTH),
+        releasedAt:
+          typeof entry.releasedAt === 'number' && Number.isFinite(entry.releasedAt)
+            ? Math.round(entry.releasedAt)
+            : Date.now(),
+        notes: (entry.notes ?? '').slice(0, BLUEPRINT_LIMITS.MAX_VERSION_NOTES_LENGTH),
+        sizeBytes:
+          typeof entry.sizeBytes === 'number' && Number.isFinite(entry.sizeBytes)
+            ? Math.max(0, Math.min(Math.round(entry.sizeBytes), BLUEPRINT_LIMITS.MAX_SIZE_BYTES))
+            : 0,
+      }));
+  }
+
   if (typeof app.isStarter === 'boolean') {
     payload.isStarter = app.isStarter;
   }
@@ -484,6 +512,16 @@ export function deserializeFirestoreApp(data: Record<string, unknown>): Launcher
     entryPath: typeof data.entryPath === 'string' ? data.entryPath : undefined,
     downloads: downloads && (downloads.desktop || downloads.android) ? downloads : undefined,
     isStarter: typeof data.isStarter === 'boolean' ? data.isStarter : undefined,
+    version: typeof data.version === 'string' && data.version ? data.version : '1.0.0',
+    versionNotes: typeof data.versionNotes === 'string' ? data.versionNotes : undefined,
+    versionHistory: Array.isArray(data.versionHistory)
+      ? (data.versionHistory as AppVersionHistoryEntry[]).map((v) => ({
+          version: String(v.version || '1.0.0'),
+          releasedAt: typeof v.releasedAt === 'number' ? v.releasedAt : Date.now(),
+          notes: typeof v.notes === 'string' ? v.notes : undefined,
+          sizeBytes: typeof v.sizeBytes === 'number' ? v.sizeBytes : undefined,
+        }))
+      : undefined,
     storageScope: 'cloud',
     authorUid: typeof data.authorUid === 'string' ? data.authorUid : undefined,
   };
@@ -560,6 +598,9 @@ const OPTIONAL_APP_KEYS = [
   'bundleZipUrl',
   'downloads',
   'isStarter',
+  'version',
+  'versionNotes',
+  'versionHistory',
 ] as const;
 
 export async function updateCloudApp(

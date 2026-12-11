@@ -3,8 +3,8 @@ services:
     name: tokqen-launcher
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build
-    startCommand: NODE_ENV=production npm start
+    buildCommand: npm install --legacy-peer-deps && npm run build
+    startCommand: NODE_ENV=production node --experimental-strip-types server.ts
     envVars:
       - key: NODE_ENV
         value: production
