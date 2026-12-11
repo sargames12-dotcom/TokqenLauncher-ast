@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: tokqen-launcher
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: NODE_ENV=production npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_EXPORT_PASSWORD
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_ASSETS_REPO
+        sync: false
+      - key: GITHUB_ASSETS_TAG
+        value: tokqen-assets

@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'sargames12@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isHttpUrl(val) {
+      return val is string && val.size() <= 2000 && (
+        val.size() == 0 ||
+        val.matches('^https?://.+') ||
+        val.matches('^/api/uploads/[a-zA-Z0-9_\\-]+/[a-zA-Z0-9._\\-]+$')
+      );
+    }
+
+    function isValidBundleFile(entry) {
+      return entry is map
+        && entry.keys().hasAll(['path', 'mimeType', 'contentBase64'])
+        && entry.keys().hasOnly(['path', 'mimeType', 'contentBase64'])
+        && entry.path is string && entry.path.size() >= 1 && entry.path.size() <= 260
+        && entry.mimeType is string && entry.mimeType.size() >= 1 && entry.mimeType.size() <= 120
+        && entry.contentBase64 is string && entry.contentBase64.size() <= 400000;
+    }
+
+    function isValidDownloadArtifact(art, expectedPlatform) {
+      return art is map
+        && art.keys().hasAll(['platform', 'label'])
+        && art.keys().hasOnly(['platform', 'label', 'fileName', 'fileSize', 'fileContentBase64', 'externalUrl'])
+        && art.platform is string && art.platform == expectedPlatform
+        && art.label is string && art.label.size() >= 1 && art.label.size() <= 100
+        && (!('fileName' in art) || (art.fileName is string && art.fileName.size() <= 200))
+        && (!('fileSize' in art) || (art.fileSize is int && art.fileSize >= 0 && art.fileSize <= 524288000))
+        && (!('fileContentBase64' in art) || (art.fileContentBase64 is string && art.fileContentBase64.size() <= 700000))
+        && (!('externalUrl' in art) || isHttpUrl(art.externalUrl));
+    }
+
+    function isValidDownloadsMap(downloads) {
+      return downloads is map
+        && downloads.keys().hasOnly(['desktop', 'android'])
+        && (!('desktop' in downloads) || isValidDownloadArtifact(downloads.desktop, 'desktop'))
+        && (!('android' in downloads) || isValidDownloadArtifact(downloads.android, 'android'));
+    }
+
+    // 3. Entity Validation Blueprint
+    function isValidLauncherApp(data) {
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'description',
+          'runtime',
+          'category',
+          'pinned',
+          'sizeBytes',
+          'accentColor',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'description',
+          'runtime',
+          'category',
+          'pinned',
+          'sizeBytes',
+          'accentColor',
+          'authorUid',
+          'createdAt',
+          'updatedAt',
+          'url',
+          'urlOpenMode',
+          'htmlContent',
+          'htmlUrl',
+          'wasmBinaryBase64',
+          'wasmUrl',
+          'wasmMode',
+          'wasmDefaultFn',
+          'entryPath',
+          'bundleFiles',
+          'bundleZipUrl',
+          'downloads',
+          'isStarter'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.description is string && data.description.size() <= 500
+        && data.runtime is string && data.runtime in ['wasm', 'html', 'bundle', 'url', 'download']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 50
+        && data.pinned is bool
+        && data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 524288000
+        && data.accentColor is string && data.accentColor.size() == 7 && data.accentColor.matches('^#[0-9a-fA-F]{6}$')
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('url' in data) || isHttpUrl(data.url))
+        && (!('urlOpenMode' in data) || (data.urlOpenMode is string && data.urlOpenMode in ['external', 'internal']))
+        && (!('htmlContent' in data) || (data.htmlContent is string && data.htmlContent.size() <= 400000))
+        && (!('htmlUrl' in data) || isHttpUrl(data.htmlUrl))
+        && (!('wasmBinaryBase64' in data) || (data.wasmBinaryBase64 is string && data.wasmBinaryBase64.size() <= 700000))
+        && (!('wasmUrl' in data) || isHttpUrl(data.wasmUrl))
+        && (!('wasmMode' in data) || (data.wasmMode is string && data.wasmMode in ['wasi', 'library', 'canvas']))
+        && (!('wasmDefaultFn' in data) || (data.wasmDefaultFn is string && data.wasmDefaultFn.size() <= 100))
+        && (!('entryPath' in data) || (data.entryPath is string && data.entryPath.size() <= 260))
+        && (!('bundleFiles' in data) || (
+          data.bundleFiles is list
+          && data.bundleFiles.size() <= 40
+          && (data.bundleFiles.size() == 0 || isValidBundleFile(data.bundleFiles[0]))
+        ))
+        && (!('bundleZipUrl' in data) || isHttpUrl(data.bundleZipUrl))
+        && (!('downloads' in data) || isValidDownloadsMap(data.downloads))
+        && (!('isStarter' in data) || data.isStarter is bool);
+    }
+
+    // 4. Collection Match Blocks
+    match /apps/{appId} {
+      // Public non-PII catalog: everyone opening Tokqen Launcher can read published apps
+      allow get: if isValidId(appId);
+      allow list: if resource.data.id is string;
+
+      // Only verified Admin can publish, edit, or delete shared catalog apps
+      allow create: if isAdmin()
+        && isValidId(appId)
+        && isValidLauncherApp(incoming())
+        && incoming().id == appId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(appId)
+        && isValidLauncherApp(incoming())
+        && incoming().id == existing().id
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'description',
+          'runtime',
+          'category',
+          'pinned',
+          'sizeBytes',
+          'accentColor',
+          'updatedAt',
+          'url',
+          'urlOpenMode',
+          'htmlContent',
+          'htmlUrl',
+          'wasmBinaryBase64',
+          'wasmUrl',
+          'wasmMode',
+          'wasmDefaultFn',
+          'entryPath',
+          'bundleFiles',
+          'bundleZipUrl',
+          'downloads',
+          'isStarter'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(appId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+  }
+}

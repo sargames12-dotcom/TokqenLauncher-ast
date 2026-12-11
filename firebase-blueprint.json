@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "LauncherApp": {
+      "title": "LauncherApp",
+      "description": "Aplicación pública almacenada en el catálogo compartido de Tokqen Launcher.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Identificador único del documento de la app.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Nombre visible de la aplicación.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "description": "Descripción breve de la aplicación.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "runtime": {
+          "type": "string",
+          "description": "Entorno de ejecución de la app.",
+          "enum": ["wasm", "html", "bundle", "url", "download"]
+        },
+        "category": {
+          "type": "string",
+          "description": "Categoría de clasificación.",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Indica si la app aparece fijada al inicio."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Tamaño en bytes del paquete o binario principal."
+        },
+        "accentColor": {
+          "type": "string",
+          "description": "Color hexadecimal del icono en la cuadrícula.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "UID del administrador que publicó la app.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor cuando se creó la app."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del servidor de la última actualización."
+        },
+        "url": {
+          "type": "string",
+          "description": "Enlace web externo o interno.",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "urlOpenMode": {
+          "type": "string",
+          "description": "Modo de apertura para enlaces URL.",
+          "enum": ["external", "internal"]
+        },
+        "htmlContent": {
+          "type": "string",
+          "description": "Código HTML autónomo de la app.",
+          "minLength": 0,
+          "maxLength": 400000
+        },
+        "htmlUrl": {
+          "type": "string",
+          "description": "URL del archivo HTML pesado alojado en Storage o servidor.",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "wasmBinaryBase64": {
+          "type": "string",
+          "description": "Módulo WebAssembly codificado en Base64.",
+          "minLength": 0,
+          "maxLength": 700000
+        },
+        "wasmUrl": {
+          "type": "string",
+          "description": "URL del binario .wasm pesado alojado en Storage o servidor.",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "wasmMode": {
+          "type": "string",
+          "description": "Modo de ejecución para binarios WASM.",
+          "enum": ["wasi", "library", "canvas"]
+        },
+        "wasmDefaultFn": {
+          "type": "string",
+          "description": "Función exportada sugerida por defecto.",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "entryPath": {
+          "type": "string",
+          "description": "Archivo HTML de entrada dentro de un paquete web.",
+          "minLength": 0,
+          "maxLength": 260
+        },
+        "bundleFiles": {
+          "type": "array",
+          "description": "Lista acotada de archivos de un paquete web ligero."
+        },
+        "bundleZipUrl": {
+          "type": "string",
+          "description": "URL del paquete .zip pesado alojado en Storage o servidor.",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "downloads": {
+          "type": "object",
+          "description": "Instaladores o enlaces de descarga para Escritorio y Android."
+        },
+        "isStarter": {
+          "type": "boolean",
+          "description": "Indica si forma parte del catálogo inicial de ejemplo."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "runtime",
+        "category",
+        "pinned",
+        "sizeBytes",
+        "accentColor",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Registro de administrador autorizado para gestionar el catálogo público.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID de Firebase Auth del administrador.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de alta."
+        }
+      },
+      "required": ["uid", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/apps/{appId}": {
+      "schema": {
+        "$ref": "#/entities/LauncherApp"
+      },
+      "description": "Catálogo público compartido de aplicaciones de Tokqen Launcher. Lectura abierta para cualquier visitante; creación, edición y borrado exclusivos del administrador verificado."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminMember"
+      },
+      "description": "Lista de administradores adicionales (solo lectura propia; escritura bloqueada desde el cliente)."
+    }
+  }
+}

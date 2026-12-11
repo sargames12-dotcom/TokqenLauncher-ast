@@ -1,0 +1,6 @@
+{
+  "name": "AppDeck",
+  "description": "Lanzador web universal para organizar y ejecutar aplicaciones WebAssembly (.wasm), paquetes HTML/JS/ZIP y enlaces web en un solo espacio de trabajo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
